@@ -229,7 +229,7 @@ table {
   line-height: 1;
   text-align: center;
   text-decoration: none;
-  font-size: 1.25rem;
+  font-size: 0.7rem;
   font-weight: bold;
   cursor: pointer;
   box-shadow: none;
@@ -380,15 +380,16 @@ table.spcd3-tablecontainer td {
 }
 
 .spcd3-chartWrapper--can-pan #spcd3-pc_svg {
-  cursor: grab;
+  cursor: default;
 }
 
 .spcd3-chartWrapper--pannable #spcd3-pc_svg * {
   cursor: auto;
 }
 
-.spcd3-chartWrapper--can-pan.spcd3-chartWrapper--dragging #spcd3-pc_svg {
-  cursor: grabbing;
+.spcd3-chartWrapper--can-pan.spcd3-chartWrapper--dragging,
+.spcd3-chartWrapper--can-pan.spcd3-chartWrapper--dragging * {
+  cursor: grabbing !important;
 }
 
 .spcd3-tip-layer {
@@ -444,7 +445,7 @@ table.spcd3-tablecontainer td {
   padding: 0.12rem;
   background-color: var(--spcd3-tooltip-record-bg);
   color: var(--spcd3-tooltip-record-text);
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   font-weight: bold;
   z-index: 999;
 }
@@ -458,7 +459,7 @@ table.spcd3-tablecontainer td {
   padding: 0.12rem;
   background-color: var(--spcd3-tooltip-record-select-bg);
   color: var(--spcd3-tooltip-record-selected-text);
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   font-weight: bolder;
   z-index: 999;
 }
@@ -471,7 +472,7 @@ table.spcd3-tablecontainer td {
   padding: 0.2rem;
   border: 0.08rem solid var(--spcd3-border-emphasis);
   border-radius: 0.1rem;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   z-index: 1000;
   white-space: pre-line;
   color: var(--spcd3-text-primary);
@@ -600,7 +601,7 @@ table.spcd3-tablecontainer td {
   gap: 0.25rem;
   min-block-size: 1.4rem;
   color: var(--spcd3-text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   line-height: 1;
   white-space: nowrap;
 }
@@ -705,7 +706,7 @@ table.spcd3-tablecontainer td {
   block-size: 1.4rem;
   padding: 0 0.1rem;
   color: var(--spcd3-text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.7rem;
   line-height: 1;
   text-align: center;
   white-space: nowrap;
@@ -724,7 +725,7 @@ table.spcd3-tablecontainer td {
   color: inherit;
   background: transparent;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   line-height: 1;
   text-align: center;
   user-select: text;
@@ -877,7 +878,7 @@ table.spcd3-tablecontainer td {
 
 .spcd3-modal-title {
   padding-left: 0.5rem;
-  font-size: large;
+  font-size: 0.7rem;
 }
 
 .spcd3-modal-content {
@@ -892,7 +893,7 @@ table.spcd3-tablecontainer td {
 
 .spcd3-modal-notes {
   color: var(--spcd3-text-secondary);
-  font-size: smaller;
+  font-size: 0.7rem;
   padding: 1rem 0 0.5rem 0.5rem;
 }
 
@@ -919,7 +920,7 @@ table.spcd3-tablecontainer td {
   padding-left: 0.5rem;
   padding-top: 0.5rem;
   color: var(--spcd3-text-error);
-  font-size: x-small;
+  font-size: 0.7rem;
 }
 
 #spcd3-errorRange {
@@ -927,7 +928,7 @@ table.spcd3-tablecontainer td {
   padding-left: 0.5rem;
   padding-top: 0.5rem;
   color: var(--spcd3-text-error);
-  font-size: x-small;
+  font-size: 0.7rem;
 }
 
 .spcd3-header-row {

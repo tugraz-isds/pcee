@@ -228,7 +228,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, provide, nextTick } from 'vue';
+import { computed, ref, onMounted, onBeforeUnmount, provide, nextTick, watch } from 'vue';
 import packageInfo from '../../package.json';
 import gsap from 'gsap';
 import ScrollTrigger from 'gsap/ScrollTrigger';
@@ -309,6 +309,8 @@ let activePortraitDividerPointerId: number | null = null;
 let activeLandscapeDividerPointerId: number | null = null;
 let activeLandscapeHeightDividerPointerId: number | null = null;
 let landscapeChartFitFrame: number | null = null;
+let landscapeScrollRestoreFrame: number | null = null;
+let landscapeDividerScrollY: number | null = null;
 let landscapeDividerCursorOffset = 0;
 let landscapeDividerChartOffset = 0;
 let initialPortraitChartHeight: number | null = null;
@@ -316,6 +318,11 @@ let portraitToolbarZoom = 0.7;
 let headerAnimationContext: ReturnType<typeof gsap.context> | null = null;
 let scrollPositionSaveFrame: number | null = null;
 const INITIAL_CHART_SCALE = 0.7;
+
+watch(showAbout, (isOpen) => {
+  document.documentElement.classList.toggle('about-modal-open', isOpen);
+  document.body.classList.toggle('about-modal-open', isOpen);
+});
 
 const persistScrollPosition = (): void => {
   try {
@@ -452,8 +459,7 @@ const updatePortraitChartFit = (): void => {
         chartFrameStyle.borderBlockEndWidth,
       ].reduce((total, value) => total + (Number.parseFloat(value) || 0), 0)
     : 0;
-  // Keep the initial zoom identical when the displayed dataset changes. The
-  // chart can still be resized and users can adjust the zoom via the toolbar.
+  
   const proportionalScale = portraitToolbarZoom;
   const browserZoomFactor = getBrowserZoomFactor();
   const toolbarScale = proportionalScale / browserZoomFactor;
@@ -541,6 +547,16 @@ const scheduleLandscapeChartFit = (): void => {
   });
 }
 
+const preserveLandscapeScrollPosition = (): void => {
+  const scrollY = landscapeDividerScrollY;
+  if (scrollY === null || landscapeScrollRestoreFrame !== null) return;
+
+  landscapeScrollRestoreFrame = requestAnimationFrame(() => {
+    landscapeScrollRestoreFrame = null;
+    window.scrollTo({ top: scrollY, behavior: 'auto' });
+  });
+};
+
 const updateInitialLandscapeChartHeight = (): void => {
   if (!explainerRoot.value || !isLandscapeResizeMode() || hasLandscapeChartHeight.value) return;
 
@@ -596,6 +612,7 @@ const resizeLandscapeChart = (event: PointerEvent): void => {
   explainerRoot.value.style.setProperty('--landscape-chart-user-width', `${Math.round(chartWidth)}px`);
   hasLandscapeChartWidth.value = true;
   scheduleLandscapeChartFit();
+  preserveLandscapeScrollPosition();
 }
 
 const stopLandscapeChartResize = (event: PointerEvent): void => {
@@ -604,6 +621,8 @@ const stopLandscapeChartResize = (event: PointerEvent): void => {
   activeLandscapeDividerPointerId = null;
   isLandscapeDividerDragging.value = false;
   scheduleLandscapeChartFit();
+  preserveLandscapeScrollPosition();
+  landscapeDividerScrollY = null;
 }
 
 const startLandscapeChartResize = (event: PointerEvent): void => {
@@ -613,6 +632,7 @@ const startLandscapeChartResize = (event: PointerEvent): void => {
   const chartBounds = chartContainer.value?.getBoundingClientRect();
   landscapeDividerCursorOffset = event.clientX - dividerBounds.left;
   landscapeDividerChartOffset = dividerBounds.left - (chartBounds?.right ?? dividerBounds.left);
+  landscapeDividerScrollY = window.scrollY;
   activeLandscapeDividerPointerId = event.pointerId;
   isLandscapeDividerDragging.value = true;
   landscapeDivider.value.setPointerCapture(event.pointerId);
@@ -632,6 +652,7 @@ const resizeLandscapeChartHeight = (event: PointerEvent): void => {
   explainerRoot.value.style.setProperty('--landscape-chart-user-height', `${Math.round(height)}px`);
   hasLandscapeChartHeight.value = true;
   scheduleLandscapeChartFit();
+  preserveLandscapeScrollPosition();
 }
 
 const stopLandscapeChartHeightResize = (event: PointerEvent): void => {
@@ -640,11 +661,14 @@ const stopLandscapeChartHeightResize = (event: PointerEvent): void => {
   activeLandscapeHeightDividerPointerId = null;
   isLandscapeHeightDividerDragging.value = false;
   scheduleLandscapeChartFit();
+  preserveLandscapeScrollPosition();
+  landscapeDividerScrollY = null;
 }
 
 const startLandscapeChartHeightResize = (event: PointerEvent): void => {
   if (!isLandscapeResizeMode() || !landscapeHeightDivider.value) return;
   event.preventDefault();
+  landscapeDividerScrollY = window.scrollY;
   activeLandscapeHeightDividerPointerId = event.pointerId;
   isLandscapeHeightDividerDragging.value = true;
   landscapeHeightDivider.value.setPointerCapture(event.pointerId);
@@ -706,7 +730,11 @@ const supportsScrollDrivenAnimations: boolean =
   typeof CSS.supports === 'function' &&
   CSS.supports('animation-timeline: scroll()');
 
+const isTouchDevice = (): boolean => window.matchMedia('(pointer: coarse)').matches;
+
 const handleClick = (e: Event): void => {
+  if (isTouchDevice()) return;
+
   const target = e.target as HTMLElement;
   const img = target.closest("img") as HTMLImageElement | null;
   if (img) {
@@ -725,6 +753,8 @@ const imageViewerStyle = computed(() => ({
 }));
 
 const openImageViewer = (src: string): void => {
+  if (isTouchDevice()) return;
+
   zoomSrc.value = src;
   isImageViewerOpen.value = true;
 };
@@ -962,6 +992,8 @@ window.addEventListener('scroll', () => {
 });
 
 onBeforeUnmount(() => {
+  document.documentElement.classList.remove('about-modal-open');
+  document.body.classList.remove('about-modal-open');
   headerAnimationContext?.revert();
   headerAnimationContext = null;
   if (scrollPositionSaveFrame !== null) {
@@ -975,6 +1007,9 @@ onBeforeUnmount(() => {
   }
   if (landscapeChartFitFrame !== null) {
     cancelAnimationFrame(landscapeChartFitFrame);
+  }
+  if (landscapeScrollRestoreFrame !== null) {
+    cancelAnimationFrame(landscapeScrollRestoreFrame);
   }
   portraitChartObserver?.disconnect();
   portraitResizeMediaQuery?.removeEventListener('change', ensurePortraitChartHeight);
@@ -1358,6 +1393,12 @@ onMounted(async (): Promise<void> => {
   margin-top: var(--intro-info-gap);
 }
 
+html.about-modal-open,
+body.about-modal-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .about-overlay {
   position: fixed;
   inset: 0;
@@ -1602,7 +1643,7 @@ onMounted(async (): Promise<void> => {
 #chart-title {
   font-size: clamp(1rem, 0.9rem + 0.6vw, 1.35rem);
   font-weight: 700;
-  text-align: center;
+  text-align: left;
   margin-top: clamp(0.5rem, 0.4rem + 0.6vw, 1rem);
 }
 
@@ -1621,13 +1662,13 @@ onMounted(async (): Promise<void> => {
   inline-size: 100% !important;
   min-inline-size: 0;
   max-inline-size: 100%;
-  margin-inline: auto;
+  margin-inline: 0;
   overflow: auto;
   overscroll-behavior: contain;
 }
 
 #spcd3-parallelcoords #spcd3-pc_svg {
-  margin-inline: auto;
+  margin-inline: 0;
   max-width: none;
 }
 
@@ -1707,7 +1748,7 @@ onMounted(async (): Promise<void> => {
     position: relative;
     z-index: 1;
     inline-size: 0.25rem;
-    block-size: 3rem;
+    block-size: 5rem;
     border-radius: 999rem;
     background: var(--ui-border-color);
     box-shadow: 0 0 0.3rem color-mix(in srgb, var(--ui-border-color) 35%, transparent);
@@ -1758,7 +1799,7 @@ onMounted(async (): Promise<void> => {
     position: relative;
     z-index: 1;
     align-self: center;
-    inline-size: 2.8rem;
+    inline-size: 5rem;
     block-size: 0.2rem;
     border-radius: 999rem;
     background: var(--ui-border-color);
@@ -1794,7 +1835,7 @@ onMounted(async (): Promise<void> => {
 
   #spcd3-parallelcoords .spcd3-chartFrame {
     inline-size: 100% !important;
-    margin-inline: auto;
+    margin-inline: 0;
   }
 }
 
@@ -1815,6 +1856,7 @@ onMounted(async (): Promise<void> => {
 @media (orientation: landscape) {
   .text-container {
     min-inline-size: 0;
+    overflow-anchor: none;
   }
 
   .text-container section,
@@ -1904,7 +1946,7 @@ section {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     min-height: 0;
     block-size: 100%;
     overflow: clip;
@@ -1951,7 +1993,7 @@ section {
     position: relative;
     z-index: 1;
     align-self: center;
-    inline-size: 2.8rem;
+    inline-size: 5rem;
     block-size: 0.2rem;
     border-radius: 999rem;
     background: var(--ui-border-color);
@@ -1971,7 +2013,7 @@ section {
 
   #spcd3-parallelcoords {
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: flex-start;
     touch-action: pan-y;
     flex: 1 1 auto;
@@ -1986,9 +2028,7 @@ section {
     inline-size: var(--portrait-chart-width, 100%);
     block-size: var(--portrait-chart-scroll-height, 100%) !important;
     max-inline-size: none;
-    margin-inline: auto;
-    margin-left: auto;
-    margin-right: auto;
+    margin-inline: 0;
     overflow: auto;
   }
 
@@ -1999,7 +2039,7 @@ section {
   #spcd3-parallelcoords #spcd3-pc_svg {
     display: block;
     max-inline-size: none;
-    margin-inline: auto;
+    margin-inline: 0;
   }
 
 }
@@ -2264,7 +2304,12 @@ figure {
   min-width: 0;
   text-align: center;
   margin: 0;
-  cursor: zoom-in;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  figure {
+    cursor: zoom-in;
+  }
 }
 
 .figure-row img {

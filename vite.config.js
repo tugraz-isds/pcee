@@ -9,7 +9,7 @@ export default defineConfig(async () => ({
     base: './',
     plugins: [
       vue(),
-      vueDevTools()
+      //vueDevTools()
     ],
     resolve: {
       alias: {

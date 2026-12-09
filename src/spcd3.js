@@ -3084,7 +3084,7 @@ function getSelectionSensitivityIcon() {
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\">\n  <line x1=\"2\" y1=\"8\" x2=\"8\" y2=\"2\" stroke=\"currentColor\" stroke-width=\"0.45\" stroke-linecap=\"round\"/>\n  <path d=\"M5.2 4.8 L5.2 7.7 L6.05 6.85 L6.75 8.1 L7.35 7.75 L6.65 6.5 L7.95 6.5 Z\" fill=\"currentColor\"/>\n</svg>";
 }
 function getDimensionSpacingIcon() {
-    return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\">\n  <line class=\"spcd3-icon-fixed-stroke\" x1=\"2.25\" y1=\"1.25\" x2=\"2.25\" y2=\"8.75\" stroke=\"rgb(242, 242, 76)\" stroke-width=\"0.75\"/>\n  <line class=\"spcd3-icon-fixed-stroke\" x1=\"7.75\" y1=\"1.25\" x2=\"7.75\" y2=\"8.75\" stroke=\"rgb(242, 242, 76)\" stroke-width=\"0.75\"/>\n  <line class=\"spcd3-icon-fixed-stroke\" x1=\"2.25\" y1=\"1.25\" x2=\"2.25\" y2=\"8.75\" stroke=\"black\" stroke-width=\"0.2\"/>\n  <line class=\"spcd3-icon-fixed-stroke\" x1=\"7.75\" y1=\"1.25\" x2=\"7.75\" y2=\"8.75\" stroke=\"black\" stroke-width=\"0.2\"/>\n  <line x1=\"3.5\" y1=\"5\" x2=\"6.5\" y2=\"5\" stroke=\"currentColor\" stroke-width=\"0.25\" stroke-linecap=\"round\"/>\n  <path d=\"M3.5 5 L4.65 3.85 M3.5 5 L4.65 6.15 M6.5 5 L5.35 3.85 M6.5 5 L5.35 6.15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"0.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n</svg>";
+    return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\">\n  <line class=\"spcd3-icon-fixed-stroke\" x1=\"2.25\" y1=\"1.25\" x2=\"2.25\" y2=\"8.75\" stroke=\"black\" stroke-width=\"0.5\"/>\n  <line class=\"spcd3-icon-fixed-stroke\" x1=\"7.75\" y1=\"1.25\" x2=\"7.75\" y2=\"8.75\" stroke=\"black\" stroke-width=\"0.5\"/>\n  <line x1=\"3.5\" y1=\"5\" x2=\"6.5\" y2=\"5\" stroke=\"currentColor\" stroke-width=\"0.25\" stroke-linecap=\"round\"/>\n  <path d=\"M3.5 5 L4.65 3.85 M3.5 5 L4.65 6.15 M6.5 5 L5.35 3.85 M6.5 5 L5.35 6.15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"0.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n</svg>";
 }
 function getZoomInButton() {
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <circle cx=\"10.5\" cy=\"10.5\" r=\"7.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  <path d=\"M16 16L22 22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  <path d=\"M7.5 10.5h6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  <path d=\"M10.5 7.5v6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n</svg>";
@@ -3094,6 +3094,99 @@ function getZoomOutButton() {
 }
 function getZoomResetButton() {
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <circle cx=\"10.5\" cy=\"10.5\" r=\"7.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  <path d=\"M16 16L22 22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  <path d=\"M13.5 8a3.5 3.5 0 1 0 .5 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  <path d=\"M13.5 5.5V8H11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n</svg>";
+}
+
+const SVG_DOWNLOAD_SETTINGS_KEY = "spcd3:svg-download-settings";
+const EXAMPLE_UI_SETTINGS_KEY = "spcd3:example-ui-settings";
+const CHART_ZOOM_SCALE_KEY = "spcd3:chart-zoom-scale";
+const TAURI_SVG_SAVE_DIRECTORY_KEY = "spcd3:tauri-svg-save-directory";
+const DEFAULT_SVG_DOWNLOAD_SETTINGS = {
+    decimals: 2,
+    keepClasses: true,
+    includeUiControls: true,
+    includeDataValues: true,
+    convertSymbolsToPaths: false,
+};
+const DEFAULT_EXAMPLE_UI_SETTINGS = {
+    selectionSensitivityRem: 0.4,
+    dimensionSpacingRem: 6,
+    zoomFactor: 1,
+};
+function canUseLocalStorage() {
+    return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
+}
+function readJson(key, fallback) {
+    if (!canUseLocalStorage())
+        return fallback;
+    try {
+        const rawValue = window.localStorage.getItem(key);
+        if (!rawValue)
+            return fallback;
+        return { ...fallback, ...JSON.parse(rawValue) };
+    }
+    catch {
+        return fallback;
+    }
+}
+function writeJson(key, value) {
+    if (!canUseLocalStorage())
+        return;
+    try {
+        window.localStorage.setItem(key, JSON.stringify(value));
+    }
+    catch { }
+}
+function getSvgDownloadSettings() {
+    return readJson(SVG_DOWNLOAD_SETTINGS_KEY, DEFAULT_SVG_DOWNLOAD_SETTINGS);
+}
+function setSvgDownloadSettings(settings) {
+    writeJson(SVG_DOWNLOAD_SETTINGS_KEY, settings);
+}
+function getExampleUiSettings() {
+    return readJson(EXAMPLE_UI_SETTINGS_KEY, DEFAULT_EXAMPLE_UI_SETTINGS);
+}
+function setExampleUiSettings(settings) {
+    writeJson(EXAMPLE_UI_SETTINGS_KEY, settings);
+}
+function getChartZoomScale() {
+    if (!canUseLocalStorage())
+        return 1;
+    try {
+        const rawScale = window.localStorage.getItem(CHART_ZOOM_SCALE_KEY);
+        if (rawScale === null)
+            return 1;
+        const scale = Number(rawScale);
+        return Number.isFinite(scale) ? scale : 1;
+    }
+    catch {
+        return 1;
+    }
+}
+function setChartZoomScale(scale) {
+    if (!Number.isFinite(scale) || !canUseLocalStorage())
+        return;
+    try {
+        window.localStorage.setItem(CHART_ZOOM_SCALE_KEY, String(scale));
+    }
+    catch { }
+}
+function getTauriSvgSaveDirectory() {
+    if (!canUseLocalStorage())
+        return null;
+    try {
+        return window.localStorage.getItem(TAURI_SVG_SAVE_DIRECTORY_KEY);
+    }
+    catch {
+        return null;
+    }
+}
+function setTauriSvgSaveDirectory(directory) {
+    if (!canUseLocalStorage())
+        return;
+    try {
+        window.localStorage.setItem(TAURI_SVG_SAVE_DIRECTORY_KEY, directory);
+    }
+    catch { }
 }
 
 function cleanString(stringValue) {
@@ -3108,7 +3201,8 @@ function cleanString(stringValue) {
     return value;
 }
 function setSize(stringValue, size) {
-    return stringValue.replace("viewBox", `width="${size}" height="${size}" viewBox`);
+    const scaledSize = size * getChartZoomScale();
+    return stringValue.replace("viewBox", `width="${scaledSize}" height="${scaledSize}" viewBox`);
 }
 const BRUSH_IDLE_FILL = "rgb(242, 242, 76)";
 const BRUSH_ACTIVE_FILL = "rgb(255, 255, 0)";
@@ -3189,8 +3283,9 @@ function applyThemeToBrushSvg(svg) {
     return themed;
 }
 function getCursorHotspot(meta, size) {
-    const x = Math.round(((meta.hotspotX - meta.viewBoxMinX) / meta.viewBoxWidth) * size);
-    const y = Math.round(((meta.hotspotY - meta.viewBoxMinY) / meta.viewBoxHeight) * size);
+    const scaledSize = size * getChartZoomScale();
+    const x = Math.round(((meta.hotspotX - meta.viewBoxMinX) / meta.viewBoxWidth) * scaledSize);
+    const y = Math.round(((meta.hotspotY - meta.viewBoxMinY) / meta.viewBoxHeight) * scaledSize);
     return [x, y];
 }
 function throttle(func, delay) {
@@ -4825,7 +4920,7 @@ function getAllVisibleDimensionNames$1() {
     let listOfDimensions = parallelCoordinates.newFeatures.slice();
     return listOfDimensions.reverse();
 }
-const TOOLTIP_LABEL_HEIGHT = 14;
+const TOOLTIP_LABEL_HEIGHT = 16;
 const TOOLTIP_LABEL_GAP = 3;
 const TOOLTIP_LABEL_X_OFFSET = 10;
 const TOOLTIP_LABEL_X_OFFSET_SELECTED = TOOLTIP_LABEL_X_OFFSET;
@@ -4880,7 +4975,7 @@ function createToolTipForValues(records, isSelect, svgSelection = select("#spcd3
         .style("pointer-events", "none")
         .each(function (d) {
         const label = select(this);
-        const badgeWidth = Math.max(d.text.length * 5.5 + 7, 16);
+        const badgeWidth = Math.max(d.text.length * 6 + 8, 18);
         label
             .attr("data-dim", d.dim)
             .attr("data-anchor-x", d.x)
@@ -4903,7 +4998,7 @@ function createToolTipForValues(records, isSelect, svgSelection = select("#spcd3
             .attr("rx", 2)
             .attr("ry", 2)
             .attr("width", badgeWidth)
-            .attr("height", TOOLTIP_LABEL_HEIGHT)
+            .attr("height", 16)
             .attr("fill", isSelect ? "rgb(255, 165, 0)" : "var(--spcd3-tooltip-record-bg)")
             .attr("stroke", isSelect ? "rgb(255, 165, 0)" : "var(--spcd3-tooltip-record-bg)")
             .attr("stroke-width", 1);
@@ -4914,8 +5009,7 @@ function createToolTipForValues(records, isSelect, svgSelection = select("#spcd3
             .attr("x", badgeWidth / 2)
             .attr("y", 0)
             .attr("text-anchor", "middle")
-            .attr("font-size", 9)
-            .attr("font-weight", 600)
+            .attr("font-size", "0.7rem")
             .attr("fill", isSelect ? "black" : "var(--spcd3-tooltip-record-text)")
             .text(d.text);
         const valueTextNode = valueText.node();
@@ -5932,7 +6026,7 @@ function setFeatureAxisToDownload(svg, yAxis, yScales, xScales) {
         .attr("text-anchor", "middle")
         .attr("y", 18)
         .text((d) => d.name.length > 10 ? d.name.substr(0, 10) + "..." : d.name)
-        .attr("font-size", 11);
+        .attr("font-size", "0.7rem");
     featureAxis
         .selectAll(".tick text")
         .attr("dy", 0)
@@ -6057,99 +6151,6 @@ function setInvertIconToDownload(featureAxis) {
             select(this).attr("href", "#arrow_image_up");
         }
     });
-}
-
-const SVG_DOWNLOAD_SETTINGS_KEY = "spcd3:svg-download-settings";
-const EXAMPLE_UI_SETTINGS_KEY = "spcd3:example-ui-settings";
-const CHART_ZOOM_SCALE_KEY = "spcd3:chart-zoom-scale";
-const TAURI_SVG_SAVE_DIRECTORY_KEY = "spcd3:tauri-svg-save-directory";
-const DEFAULT_SVG_DOWNLOAD_SETTINGS = {
-    decimals: 2,
-    keepClasses: true,
-    includeUiControls: true,
-    includeDataValues: true,
-    convertSymbolsToPaths: false,
-};
-const DEFAULT_EXAMPLE_UI_SETTINGS = {
-    selectionSensitivityRem: 0.4,
-    dimensionSpacingRem: 6,
-    zoomFactor: 1,
-};
-function canUseLocalStorage() {
-    return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
-}
-function readJson(key, fallback) {
-    if (!canUseLocalStorage())
-        return fallback;
-    try {
-        const rawValue = window.localStorage.getItem(key);
-        if (!rawValue)
-            return fallback;
-        return { ...fallback, ...JSON.parse(rawValue) };
-    }
-    catch {
-        return fallback;
-    }
-}
-function writeJson(key, value) {
-    if (!canUseLocalStorage())
-        return;
-    try {
-        window.localStorage.setItem(key, JSON.stringify(value));
-    }
-    catch { }
-}
-function getSvgDownloadSettings() {
-    return readJson(SVG_DOWNLOAD_SETTINGS_KEY, DEFAULT_SVG_DOWNLOAD_SETTINGS);
-}
-function setSvgDownloadSettings(settings) {
-    writeJson(SVG_DOWNLOAD_SETTINGS_KEY, settings);
-}
-function getExampleUiSettings() {
-    return readJson(EXAMPLE_UI_SETTINGS_KEY, DEFAULT_EXAMPLE_UI_SETTINGS);
-}
-function setExampleUiSettings(settings) {
-    writeJson(EXAMPLE_UI_SETTINGS_KEY, settings);
-}
-function getChartZoomScale() {
-    if (!canUseLocalStorage())
-        return 1;
-    try {
-        const rawScale = window.localStorage.getItem(CHART_ZOOM_SCALE_KEY);
-        if (rawScale === null)
-            return 1;
-        const scale = Number(rawScale);
-        return Number.isFinite(scale) ? scale : 1;
-    }
-    catch {
-        return 1;
-    }
-}
-function setChartZoomScale(scale) {
-    if (!Number.isFinite(scale) || !canUseLocalStorage())
-        return;
-    try {
-        window.localStorage.setItem(CHART_ZOOM_SCALE_KEY, String(scale));
-    }
-    catch { }
-}
-function getTauriSvgSaveDirectory() {
-    if (!canUseLocalStorage())
-        return null;
-    try {
-        return window.localStorage.getItem(TAURI_SVG_SAVE_DIRECTORY_KEY);
-    }
-    catch {
-        return null;
-    }
-}
-function setTauriSvgSaveDirectory(directory) {
-    if (!canUseLocalStorage())
-        return;
-    try {
-        window.localStorage.setItem(TAURI_SVG_SAVE_DIRECTORY_KEY, directory);
-    }
-    catch { }
 }
 
 const DOWNLOAD_TOP_BALANCE_PADDING = 32;
@@ -6336,7 +6337,7 @@ function setOptionsAndDownload() {
         svgString = svgString.replaceAll('stroke="black"', "");
         svgString = svgString.replaceAll('fill="black"', "");
         svgString = svgString.replaceAll('dy="0"', "");
-        svgString = svgString.replaceAll('fill="none" font-size="10" font-family="sans-serif" text-anchor="end"', 'fill="none" font-size="8" text-anchor="end" stroke="black"');
+        svgString = svgString.replaceAll('fill="none" font-size="10" font-family="sans-serif" text-anchor="end"', 'fill="none" font-size="0.7rem" text-anchor="end" stroke="black"');
         svgString = svgString.replaceAll("domain", "dimension");
         svgString = svgString.replaceAll('class="tick" opacity="1"', 'class="tick" fill="black" stroke="none"');
         let updatedSVG = roundDecimals(svgString, decimals);
@@ -6583,8 +6584,8 @@ let chartZoomState = null;
 const MIN_CHART_SCALE = 0.2;
 const MAX_CHART_SCALE = 3;
 const INITIAL_CHART_SCALE = 0.7;
-const WHEEL_CHART_SCALE_STEP = 0.25;
-const TOUCHPAD_ZOOM_DELTA_THRESHOLD = 100;
+const WHEEL_CHART_SCALE_STEP = 0.2;
+const TOUCHPAD_ZOOM_DELTA_THRESHOLD = 20;
 const TOOLBAR_ZOOM_SCALES = [
     0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4, 1.6,
     1.8, 2, 2.2, 2.4, 2.6, 2.8, 3,
@@ -6922,10 +6923,8 @@ function positionTip(btnNode, tipNode) {
     }
     if (top < padding)
         top = padding;
-    const toolbarRow = btnNode.closest("#spcd3-toolbarRow");
-    const toolbarScale = Number.parseFloat(toolbarRow ? window.getComputedStyle(toolbarRow).zoom : "") || 1;
-    tipNode.style.left = `${left / (16 * toolbarScale)}rem`;
-    tipNode.style.top = `${top / (16 * toolbarScale)}rem`;
+    tipNode.style.left = `${left / 16}rem`;
+    tipNode.style.top = `${top / 16}rem`;
 }
 function showModalWithData(dataset) {
     const overlay = select("body")
@@ -7069,13 +7068,21 @@ function enableChartZoom(zoomInButton, zoomOutButton, zoomInput) {
         if (event.button !== 0 && event.button !== 2)
             return;
         const target = event.target;
-        if (!(target instanceof Element) || !svg.contains(target))
+        if (!(target instanceof Element))
             return;
+        if (!svg.contains(target)) {
+            if (event.button === 0 && chartViewport.contains(target)) {
+                clearSelection();
+            }
+            return;
+        }
         if (target.closest(".hitarea, .hitbox, .spcd3-handle-hitbox, .spcd3-brush-overlay, .spcd3-marker, .dimensions, .dimension, .spcd3-dimensions-axis"))
             return;
         const state = chartZoomState;
         if (!state || !state.chartWrapper.classList.contains("spcd3-chartWrapper--can-pan"))
             return;
+        if (event.button === 0)
+            clearSelection();
         chartWrapper.setPointerCapture(event.pointerId);
         state.isDraggingPan = true;
         state.didPan = false;
@@ -7101,6 +7108,10 @@ function enableChartZoom(zoomInButton, zoomOutButton, zoomInput) {
             return;
         let direction;
         if (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL) {
+            if (state.wheelDeltaAccumulator !== 0 &&
+                Math.sign(state.wheelDeltaAccumulator) !== Math.sign(event.deltaY)) {
+                state.wheelDeltaAccumulator = 0;
+            }
             state.wheelDeltaAccumulator += event.deltaY;
             if (Math.abs(state.wheelDeltaAccumulator) < TOUCHPAD_ZOOM_DELTA_THRESHOLD) {
                 return;
@@ -7115,10 +7126,7 @@ function enableChartZoom(zoomInButton, zoomOutButton, zoomInput) {
         zoomChartAtCursor(state.scale + direction * WHEEL_CHART_SCALE_STEP, event);
     };
     const onResize = () => {
-        if (chartZoomState?.hasUserZoom) {
-            setChartScale(chartZoomState.scale);
-        }
-        else if (shouldFitChartToViewport(chartWrapper)) {
+        if (shouldFitChartToViewport(chartWrapper)) {
             requestAnimationFrame(fitChartToViewport);
         }
         else {
@@ -7130,7 +7138,7 @@ function enableChartZoom(zoomInButton, zoomOutButton, zoomInput) {
         previousSvgInlineSize: svg.style.inlineSize, previousSvgBlockSize: svg.style.blockSize,
         previousChartWrapperBlockSize: chartWrapper.style.blockSize,
         previousChartFrameInlineSize: chartFrame.style.inlineSize,
-        scale: 1, hasUserZoom: false, isDraggingPan: false, didPan: false, panStartX: 0, panStartY: 0,
+        scale: 1, isDraggingPan: false, didPan: false, panStartX: 0, panStartY: 0,
         panScrollLeft: 0, panScrollTop: 0, wheelDeltaAccumulator: 0,
         previousChartViewportPaddingInlineEnd: chartViewport.style.paddingInlineEnd,
         chartViewportPaddingInlineEnd: Number.parseFloat(getComputedStyle(chartViewport).paddingInlineEnd) || 0,
@@ -7159,7 +7167,7 @@ function enableChartZoom(zoomInButton, zoomOutButton, zoomInput) {
         fitChartToViewport();
     }
     else {
-        setChartScale(INITIAL_CHART_SCALE);
+        setChartScale(1);
         lockChartFrameWidth();
     }
 }
@@ -7174,8 +7182,14 @@ function fitChartToViewport() {
     state.chartWrapper.style.inlineSize = "";
     const toolbarHeight = state.chartWrapper.querySelector("#spcd3-toolbarRow")?.getBoundingClientRect().height || 0;
     const frameVerticalExtras = getChartFrameVerticalExtras(state.chartWrapper);
+    const chartHost = state.chartWrapper.parentElement;
+    const viewportStyle = chartHost ? getComputedStyle(chartHost) : null;
+    const hasConstrainedHeight = viewportStyle && ["auto", "scroll", "hidden", "clip"].includes(viewportStyle.overflowY);
     const requiredVerticalSpace = toolbarHeight + frameVerticalExtras;
-    const scale = INITIAL_CHART_SCALE;
+    const availableViewportHeight = hasConstrainedHeight && chartHost && chartHost.clientHeight > requiredVerticalSpace
+        ? chartHost.clientHeight - requiredVerticalSpace
+        : Infinity;
+    const scale = Math.max(MIN_CHART_SCALE, Math.min(1, MAX_CHART_SCALE, state.chartViewport.clientWidth / state.baseSvgWidth, availableViewportHeight / state.baseSvgHeight));
     state.chartWrapper.style.blockSize = `${pxToRem$1(requiredVerticalSpace + state.baseSvgHeight * scale)}rem`;
     state.chartViewport.scrollLeft = 0;
     state.chartViewport.scrollTop = 0;
@@ -7206,25 +7220,21 @@ function setChartScaleFromInput() {
         return;
     const percentage = Number(state.zoomInput.textContent?.trim().replace(/%$/, ""));
     if (Number.isFinite(percentage)) {
-        state.hasUserZoom = true;
-        setChartScale(percentage / 100, percentage / 100 > state.scale);
+        setChartScale(percentage / 100);
     }
     else {
         state.zoomInput.textContent = String(Math.round(state.scale * 100));
     }
 }
 function adjustChartScaleFromToolbar(direction) {
-    const state = chartZoomState;
-    const currentScale = state?.scale ?? 1;
+    const currentScale = chartZoomState?.scale ?? 1;
     const epsilon = 0.0001;
     const nextScale = direction === 1
         ? TOOLBAR_ZOOM_SCALES.find((scale) => scale > currentScale + epsilon)
         : [...TOOLBAR_ZOOM_SCALES]
             .reverse()
             .find((scale) => scale < currentScale - epsilon);
-    if (state)
-        state.hasUserZoom = true;
-    setChartScale(nextScale ?? (direction === 1 ? MAX_CHART_SCALE : MIN_CHART_SCALE), direction === 1);
+    setChartScale(nextScale ?? (direction === 1 ? MAX_CHART_SCALE : MIN_CHART_SCALE));
 }
 function zoomChartAtCursor(nextScale, event) {
     const state = chartZoomState;
@@ -7239,8 +7249,7 @@ function zoomChartAtCursor(nextScale, event) {
     const focalY = Math.min(svgBounds.height, Math.max(0, event.clientY - svgBounds.top));
     const focalRatioX = svgBounds.width > 0 ? focalX / svgBounds.width : 0;
     const focalRatioY = svgBounds.height > 0 ? focalY / svgBounds.height : 0;
-    state.hasUserZoom = true;
-    setChartScale(scale, scale > previousScale);
+    setChartScale(scale);
     const keepCursorPointInView = () => {
         const resizedSvgBounds = state.svg.getBoundingClientRect();
         const scrollLeftDelta = resizedSvgBounds.left + resizedSvgBounds.width * focalRatioX - event.clientX;
@@ -7263,22 +7272,11 @@ function zoomChartAtCursor(nextScale, event) {
         }
     });
 }
-function setChartScale(nextScale, fillLandscapeContainer = false) {
+function setChartScale(nextScale) {
     const state = chartZoomState;
     if (!state)
         return;
     let scale = Math.min(MAX_CHART_SCALE, Math.max(MIN_CHART_SCALE, nextScale));
-    const isLandscapeChart = window.matchMedia("(orientation: landscape)").matches &&
-        state.chartWrapper.closest(".chart-container");
-    // In landscape, a user-initiated zoom should make use of the resizable
-    // chart area instead of leaving unused space below the SVG.
-    if (fillLandscapeContainer && isLandscapeChart && scale > 1) {
-        const frameVerticalExtras = getChartFrameVerticalExtras(state.chartWrapper);
-        const availableSvgHeight = state.chartViewport.clientHeight - frameVerticalExtras;
-        if (availableSvgHeight > 0) {
-            scale = Math.min(MAX_CHART_SCALE, Math.max(scale, availableSvgHeight / state.baseSvgHeight));
-        }
-    }
     state.scale = scale;
     state.svg.style.inlineSize = `${pxToRem$1(state.baseSvgWidth * scale)}rem`;
     state.svg.style.blockSize = `${pxToRem$1(state.baseSvgHeight * scale)}rem`;
@@ -7293,6 +7291,7 @@ function setChartScale(nextScale, fillLandscapeContainer = false) {
     state.zoomInButton.disabled = scale >= MAX_CHART_SCALE;
     state.zoomOutButton.disabled = scale <= MIN_CHART_SCALE;
     setChartZoomScale(scale);
+    window.dispatchEvent(new Event("spcd3:chart-zoom"));
     updatePanAvailability();
 }
 function updatePanAvailability() {
@@ -8239,7 +8238,7 @@ const TOP_AXIS_VALUE = AXIS_TOP;
 const BOTTOM_AXIS_VALUE = AXIS_BOTTOM;
 const RECT_VALUE = AXIS_LENGTH;
 const BRUSH_STATE_EPSILON = 0.75;
-const BRUSH_TOOLTIP_HEIGHT = 14;
+const BRUSH_TOOLTIP_HEIGHT = 16;
 const BRUSH_TOOLTIP_X_OFFSET = 12;
 const BRUSH_HANDLE_CENTER_OFFSET = 5;
 const FILTER_STATE_EPSILON = 0.75;
@@ -8461,7 +8460,7 @@ function cleanup(brushOverlay, tooltipValues) {
     tooltipValues.style("visibility", "hidden");
 }
 function setBrushTooltipPosition(tooltipValues, textValue, x, y) {
-    const badgeWidth = Math.max(textValue.length * 5.5 + 7, 16);
+    const badgeWidth = Math.max(textValue.length * 6 + 8, 18);
     tooltipValues
         .style("visibility", "visible")
         .attr("transform", `translate(${x + BRUSH_TOOLTIP_X_OFFSET}, ${y - BRUSH_TOOLTIP_HEIGHT / 2})`);
@@ -8476,22 +8475,15 @@ function setBrushTooltipPosition(tooltipValues, textValue, x, y) {
         .attr("fill", "var(--spcd3-tooltip-surface)")
         .attr("stroke", "var(--spcd3-border-emphasis)")
         .attr("stroke-width", 1);
-    const valueTextNode = tooltipValues
+    tooltipValues
         .selectAll("text")
         .data([textValue])
         .join("text")
-        .attr("x", badgeWidth / 2)
-        .attr("y", 0)
-        .attr("text-anchor", "middle")
-        .attr("font-size", 9)
-        .attr("font-weight", 600)
+        .attr("x", 4)
+        .attr("y", 11)
+        .attr("font-size", "0.7rem")
         .attr("fill", "var(--spcd3-text-primary)")
         .text(textValue);
-    const valueTextElement = valueTextNode.node();
-    if (valueTextElement) {
-        const textBox = valueTextElement.getBBox();
-        valueTextNode.attr("y", BRUSH_TOOLTIP_HEIGHT / 2 - textBox.y - textBox.height / 2);
-    }
 }
 function brushDown(cleanDimensionName, event, d, tooltipValues, window) {
     const yPosBottom = Number(select("#triangle_up_" + cleanDimensionName).attr("y"));
@@ -10185,13 +10177,20 @@ function ensureCursorThemeSync() {
     const handler = () => {
         window.requestAnimationFrame(refreshThemedCursors);
     };
+    window.addEventListener("spcd3:chart-zoom", handler);
     if (typeof mediaQuery.addEventListener === "function") {
         mediaQuery.addEventListener("change", handler);
-        removeCursorThemeListener = () => mediaQuery.removeEventListener("change", handler);
+        removeCursorThemeListener = () => {
+            mediaQuery.removeEventListener("change", handler);
+            window.removeEventListener("spcd3:chart-zoom", handler);
+        };
     }
     else if (typeof mediaQuery.addListener === "function") {
         mediaQuery.addListener(handler);
-        removeCursorThemeListener = () => mediaQuery.removeListener(handler);
+        removeCursorThemeListener = () => {
+            mediaQuery.removeListener(handler);
+            window.removeEventListener("spcd3:chart-zoom", handler);
+        };
     }
 }
 function realignToolbar() {
@@ -10970,5 +10969,5 @@ function escapeCsvCell(value) {
     return value;
 }
 
-export { clearSelection, colorRecord, createSvgString, deleteChart, disableInteractivity, drawChart, enableInteractivity, getAllDimensionNames, getAllHiddenDimensionNames, getAllRecords, getAllVisibleDimensionNames, getChartZoomScale, getCurrentMaxRange, getCurrentMinRange, getDimensionPosition, getDimensionRange, getExampleUiSettings, getFilter, getHiddenStatus, getInversionStatus, getMaxValue, getMinValue, getNumberOfDimensions, getRecordWithId, getSelectableWidthRem, getSelected, getSvgDownloadSettings, getTauriSvgSaveDirectory, hide, hideMarker, invert, invertWithoutTransition, isDimensionCategorical, isRecordColored, isRecordInactive, isSelected, isSelectedWithId, loadCSV, move, moveByOne, realignToolbar, refresh, reset, saveAsSvg, setChartFrame, setChartZoomScale, setClassColoredFalse, setDimensionForHovering, setDimensionRange, setDimensionRangeRounded, setDimensionSpacing, setExampleUiSettings, setFilter, setInversionStatus, setSelectableWidthRem, setSelected, setSelectedWithId, setSelection, setSelectionWithId, setSvgDownloadSettings, setTauriSvgSaveDirectory, setToolbarOpen, setUnselected, setUnselectedWithId, setWheelZoom, show, showMarker, swap, syncDimensionOrderWithVisible, throttleShowValues, toggleSelection, toggleSelectionWithId, uncolorRecord };
+export { clearSelection, colorRecord, createSvgString, deleteChart, disableInteractivity, drawChart, enableInteractivity, getAllDimensionNames, getAllHiddenDimensionNames, getAllRecords, getAllVisibleDimensionNames, getChartZoomScale, getCurrentMaxRange, getCurrentMinRange, getDimensionPosition, getDimensionRange, getExampleUiSettings, getFilter, getHiddenStatus, getInversionStatus, getMaxValue, getMinValue, getNumberOfDimensions, getRecordWithId, getSelectableWidthRem, getSelected, getSvgDownloadSettings, getTauriSvgSaveDirectory, hide, hideMarker, invert, invertWithoutTransition, isDimensionCategorical, isRecordColored, isRecordInactive, isSelected, isSelectedWithId, loadCSV, move, moveByOne, realignToolbar, refresh, refreshThemedCursors, reset, saveAsSvg, setChartFrame, setChartZoomScale, setClassColoredFalse, setDimensionForHovering, setDimensionRange, setDimensionRangeRounded, setDimensionSpacing, setExampleUiSettings, setFilter, setInversionStatus, setSelectableWidthRem, setSelected, setSelectedWithId, setSelection, setSelectionWithId, setSvgDownloadSettings, setTauriSvgSaveDirectory, setToolbarOpen, setUnselected, setUnselectedWithId, setWheelZoom, show, showMarker, swap, syncDimensionOrderWithVisible, throttleShowValues, toggleSelection, toggleSelectionWithId, uncolorRecord };
 //# sourceMappingURL=spcd3.js.map
