@@ -28,7 +28,7 @@
   "license": "MIT",
   "resolutions": {
     "source-map-js": "1.2.2",
-    "tar": "8.0.0",
+    "tar": "8.0.2",
     "undici": "8.12.2"
   },
   "dependencies": {
