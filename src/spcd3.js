@@ -3189,6 +3189,16 @@ function setTauriSvgSaveDirectory(directory) {
     catch { }
 }
 
+let initialCursorDevicePixelRatio = null;
+function getBrowserZoomScale() {
+    if (typeof window === "undefined" || !window.devicePixelRatio) {
+        return 1;
+    }
+    if (initialCursorDevicePixelRatio === null) {
+        initialCursorDevicePixelRatio = window.devicePixelRatio;
+    }
+    return window.devicePixelRatio / initialCursorDevicePixelRatio;
+}
 function cleanString(stringValue) {
     let value = stringValue
         .normalize("NFD")
@@ -3201,7 +3211,7 @@ function cleanString(stringValue) {
     return value;
 }
 function setSize(stringValue, size) {
-    const scaledSize = size * getChartZoomScale();
+    const scaledSize = size * getChartZoomScale() * getBrowserZoomScale();
     return stringValue.replace("viewBox", `width="${scaledSize}" height="${scaledSize}" viewBox`);
 }
 const BRUSH_IDLE_FILL = "rgb(242, 242, 76)";
@@ -3283,7 +3293,7 @@ function applyThemeToBrushSvg(svg) {
     return themed;
 }
 function getCursorHotspot(meta, size) {
-    const scaledSize = size * getChartZoomScale();
+    const scaledSize = size * getChartZoomScale() * getBrowserZoomScale();
     const x = Math.round(((meta.hotspotX - meta.viewBoxMinX) / meta.viewBoxWidth) * scaledSize);
     const y = Math.round(((meta.hotspotY - meta.viewBoxMinY) / meta.viewBoxHeight) * scaledSize);
     return [x, y];
@@ -5002,21 +5012,15 @@ function createToolTipForValues(records, isSelect, svgSelection = select("#spcd3
             .attr("fill", isSelect ? "rgb(255, 165, 0)" : "var(--spcd3-tooltip-record-bg)")
             .attr("stroke", isSelect ? "rgb(255, 165, 0)" : "var(--spcd3-tooltip-record-bg)")
             .attr("stroke-width", 1);
-        const valueText = label
+        label
             .selectAll("text")
             .data([d])
             .join("text")
-            .attr("x", badgeWidth / 2)
-            .attr("y", 0)
-            .attr("text-anchor", "middle")
+            .attr("x", 4)
+            .attr("y", 11)
             .attr("font-size", "0.7rem")
             .attr("fill", isSelect ? "black" : "var(--spcd3-tooltip-record-text)")
             .text(d.text);
-        const valueTextNode = valueText.node();
-        if (valueTextNode) {
-            const textBox = valueTextNode.getBBox();
-            valueText.attr("y", TOOLTIP_LABEL_HEIGHT / 2 - textBox.y - textBox.height / 2);
-        }
     });
     relayoutValueTooltips(svgSelection);
 }
@@ -5088,7 +5092,7 @@ function relayoutValueTooltips(svgSelection) {
                 .select("rect")
                 .attr("width", item.badgeWidth)
                 .attr("height", TOOLTIP_LABEL_HEIGHT);
-            select(item.node).select("text").attr("x", item.badgeWidth / 2);
+            select(item.node).select("text").attr("x", 4).attr("y", 11);
         });
     });
 }
@@ -6586,6 +6590,7 @@ const MAX_CHART_SCALE = 3;
 const INITIAL_CHART_SCALE = 0.7;
 const WHEEL_CHART_SCALE_STEP = 0.2;
 const TOUCHPAD_ZOOM_DELTA_THRESHOLD = 20;
+const TOUCH_TOOLTIP_DURATION$2 = 2500;
 const TOOLBAR_ZOOM_SCALES = [
     0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4, 1.6,
     1.8, 2, 2.2, 2.4, 2.6, 2.8, 3,
@@ -6595,7 +6600,7 @@ function setWheelZoomEnabled(enabled) {
 }
 function createToolbar(dataset) {
     const toolbarRow = select("#spcd3-toolbarRow");
-    setToolbarOpen$2(false);
+    const wasToolbarOpen = isToolbarOpen;
     const { btn: toggleButton } = makeIconButton(toolbarRow, {
         id: "toggleButton",
         iconHtml: getExpandToolbarIcon(),
@@ -6647,7 +6652,7 @@ function createToolbar(dataset) {
         id: "resetZoomButton",
         iconHtml: getZoomResetButton(),
         tipText: "Reset Zoom",
-        onClick: () => setChartScale(1),
+        onClick: () => setChartScale(INITIAL_CHART_SCALE),
     });
     toolbar
         .append("span")
@@ -6676,6 +6681,14 @@ function createToolbar(dataset) {
     toggleButton.on("click", () => {
         setToolbarOpen$1(!isToolbarOpen);
     });
+    if (wasToolbarOpen) {
+        toolbar.style("transition", "none");
+        setToolbarOpen$1(true);
+        requestAnimationFrame(() => toolbar.style("transition", null));
+    }
+    else {
+        setToolbarOpen$1(false);
+    }
 }
 function addChartSettingsControls(toolbar) {
     const rootFontSize = getRootFontSize$1();
@@ -6846,6 +6859,7 @@ function closeChartModal() {
 }
 function makeIconButton(parent, opts) {
     const { id, iconHtml, tipText, onClick } = opts;
+    let touchTooltipTimeout = null;
     const btn = parent
         .append("button")
         .attr("class", "spcd3-toolbar-button")
@@ -6870,15 +6884,24 @@ function makeIconButton(parent, opts) {
         .text(tipText ?? "");
     const btnNode = btn.node();
     const tipNode = tip.node();
-    function show() {
+    function show(event) {
         if (!tipNode)
             return;
         if (!tipNode.matches(":popover-open")) {
             tipNode.showPopover();
         }
         positionTip(btnNode, tipNode);
+        if (event?.pointerType === "touch") {
+            if (touchTooltipTimeout)
+                clearTimeout(touchTooltipTimeout);
+            touchTooltipTimeout = setTimeout(hide, TOUCH_TOOLTIP_DURATION$2);
+        }
     }
     function hide() {
+        if (touchTooltipTimeout) {
+            clearTimeout(touchTooltipTimeout);
+            touchTooltipTimeout = null;
+        }
         if (!tipNode)
             return;
         if (tipNode.matches(":popover-open")) {
@@ -6886,8 +6909,11 @@ function makeIconButton(parent, opts) {
         }
     }
     btn
-        .on("mouseenter", show)
-        .on("mouseleave", hide)
+        .on("pointerenter", show)
+        .on("pointerleave", (event) => {
+        if (event.pointerType !== "touch")
+            hide();
+    })
         .on("focus", show)
         .on("blur", hide);
     select(window).on(`resize.${id}`, () => {
@@ -7167,7 +7193,7 @@ function enableChartZoom(zoomInButton, zoomOutButton, zoomInput) {
         fitChartToViewport();
     }
     else {
-        setChartScale(1);
+        setChartScale(INITIAL_CHART_SCALE);
         lockChartFrameWidth();
     }
 }
@@ -7189,7 +7215,7 @@ function fitChartToViewport() {
     const availableViewportHeight = hasConstrainedHeight && chartHost && chartHost.clientHeight > requiredVerticalSpace
         ? chartHost.clientHeight - requiredVerticalSpace
         : Infinity;
-    const scale = Math.max(MIN_CHART_SCALE, Math.min(1, MAX_CHART_SCALE, state.chartViewport.clientWidth / state.baseSvgWidth, availableViewportHeight / state.baseSvgHeight));
+    const scale = Math.max(MIN_CHART_SCALE, Math.min(INITIAL_CHART_SCALE, state.chartViewport.clientWidth / state.baseSvgWidth, availableViewportHeight / state.baseSvgHeight));
     state.chartWrapper.style.blockSize = `${pxToRem$1(requiredVerticalSpace + state.baseSvgHeight * scale)}rem`;
     state.chartViewport.scrollLeft = 0;
     state.chartViewport.scrollTop = 0;
@@ -7276,7 +7302,7 @@ function setChartScale(nextScale) {
     const state = chartZoomState;
     if (!state)
         return;
-    let scale = Math.min(MAX_CHART_SCALE, Math.max(MIN_CHART_SCALE, nextScale));
+    const scale = Math.min(MAX_CHART_SCALE, Math.max(MIN_CHART_SCALE, nextScale));
     state.scale = scale;
     state.svg.style.inlineSize = `${pxToRem$1(state.baseSvgWidth * scale)}rem`;
     state.svg.style.blockSize = `${pxToRem$1(state.baseSvgHeight * scale)}rem`;
@@ -8156,6 +8182,7 @@ function disableInteractivity() {
         .style("z-index", 1);
     selectAll(".hitarea").style("pointer-events", "none");
     selectAll(".spcd3-handle-hitbox").style("pointer-events", "none");
+    selectAll(".spcd3-axis-drag-hitbox").style("pointer-events", "none");
     selectAll(".hitbox").style("pointer-events", "none");
 }
 function enableInteractivity() {
@@ -8170,6 +8197,7 @@ function enableInteractivity() {
     select("#spcd3-parallelcoords").style("background", "var(--spcd3-bg)");
     selectAll(".hitarea").style("pointer-events", "stroke");
     selectAll(".spcd3-handle-hitbox").style("pointer-events", "auto");
+    selectAll(".spcd3-axis-drag-hitbox").style("pointer-events", "all");
     selectAll(".hitbox").style("pointer-events", "auto");
 }
 function setWheelZoom(enabled) {
@@ -8348,7 +8376,7 @@ function setBrushUp(featureAxis, brushOverlay, tooltipValues) {
             .attr("class", "spcd3-handle-hitbox")
             .attr("id", "triangle_up_hit" + processedDimensionName)
             .attr("x", -15)
-            .attr("y", BOTTOM_AXIS_VALUE)
+            .attr("y", BOTTOM_AXIS_VALUE - 5)
             .attr("width", 30)
             .attr("height", 30)
             .style("cursor", `url('data:image/svg+xml,${encodeURIComponent(applyThemeToCursorSvg(setSize(getArrowTopCursor(), 12)))}') ${arrowTopHotspotX} ${arrowTopHotspotY}, auto`);
@@ -8412,7 +8440,7 @@ function setBrushDown(featureAxis, brushOverlay, tooltipValues) {
             .attr("class", "spcd3-handle-hitbox")
             .attr("id", "triangle_down_hit" + processedDimensionName)
             .attr("x", -15)
-            .attr("y", TOP_AXIS_LOW_VALUE)
+            .attr("y", TOP_AXIS_LOW_VALUE - 5)
             .attr("width", 30)
             .attr("height", 30)
             .style("cursor", `url('data:image/svg+xml,${encodeURIComponent(applyThemeToCursorSvg(setSize(getArrowBottomCursor(), 12)))}') ${arrowBottomHotspotX} ${arrowBottomHotspotY}, auto`);
@@ -9125,14 +9153,15 @@ function addInvertStatus(status, dimensionName, key) {
     const target = parallelCoordinates.currentPosOfDims.find((obj) => obj.key == dimensionName);
     Object.assign(target, newObject);
 }
-const delay = 50;
-const throttleBrushDown = throttle(brushDown, delay);
-const throttleBrushUp = throttle(brushUp, delay);
-const throttleDragAndBrush = throttle(dragAndBrush, delay);
+const delay$1 = 50;
+const throttleBrushDown = throttle(brushDown, delay$1);
+const throttleBrushUp = throttle(brushUp, delay$1);
+const throttleDragAndBrush = throttle(dragAndBrush, delay$1);
 
 let scrollXPos;
 let timer = null;
 const fallbackDragBoundsPadding = 60;
+const TOUCH_TOOLTIP_DURATION$1 = 2500;
 function getDragBounds() {
     const range = parallelCoordinates.xScales?.range?.();
     if (!Array.isArray(range) || range.length < 2) {
@@ -9175,6 +9204,21 @@ function setToolTipsOnFeatureAxis(featureAxis) {
         .append("div")
         .attr("id", "tooltip")
         .attr("class", "spcd3-tooltip-dimension");
+    let touchTooltipTimeout = null;
+    function hideTooltip() {
+        if (touchTooltipTimeout) {
+            clearTimeout(touchTooltipTimeout);
+            touchTooltipTimeout = null;
+        }
+        tooltipFeatures.style("visibility", "hidden");
+    }
+    function positionTooltip(event, d) {
+        const [x, y] = getMouseCoords(event);
+        tooltipFeatures
+            .text(d.name)
+            .style("left", x / 16 + "rem")
+            .style("top", y / 16 + "rem");
+    }
     const axisDrag = drag()
         .on("start", onDragStartEventHandler())
         .on("drag", onDragEventHandler(featureAxis))
@@ -9193,20 +9237,22 @@ function setToolTipsOnFeatureAxis(featureAxis) {
         .text((d) => d.name.length > 10 ? d.name.substr(0, 10) + "..." : d.name)
         .style("font-size", "0.7rem")
         .call(axisDrag)
-        .on("mouseover", function () {
-        return tooltipFeatures.style("visibility", "visible");
+        .on("pointerenter", function (event, d) {
+        tooltipFeatures.style("visibility", "visible");
+        positionTooltip(event, d);
+        if (event.pointerType === "touch") {
+            if (touchTooltipTimeout)
+                clearTimeout(touchTooltipTimeout);
+            touchTooltipTimeout = setTimeout(hideTooltip, TOUCH_TOOLTIP_DURATION$1);
+        }
     })
-        .on("mousemove", (event, d) => {
+        .on("pointermove", (event, d) => {
         setCursorForDimensions(d, featureAxis);
-        const [x, y] = getMouseCoords(event);
-        tooltipFeatures.text(d.name);
-        tooltipFeatures
-            .style("left", x / 16 + "rem")
-            .style("top", y / 16 + "rem");
-        return tooltipFeatures;
+        positionTooltip(event, d);
     })
-        .on("mouseout", function () {
-        return tooltipFeatures.style("visibility", "hidden");
+        .on("pointerleave", (event) => {
+        if (event.pointerType !== "touch")
+            hideTooltip();
     });
 }
 function copyDimensionName(dimension) {
@@ -9945,6 +9991,7 @@ function handleRecordContextMenu(contextMenu, event, d, onClose) {
 }
 
 const DEFAULT_DIMENSION_SPACING_REM = 6;
+const TOUCH_TOOLTIP_DURATION = 2500;
 //---------- IO Functions ----------
 function drawChart(content) {
     setChartContent(content);
@@ -10041,6 +10088,7 @@ function refresh() {
     }
 }
 function deleteChart() {
+    clearExistingDelay();
     closeChartModal();
     select("#spcd3-pc_svg").remove();
     select("#contextmenu").remove();
@@ -10136,7 +10184,14 @@ function setUpParcoordData(data, newFeatures) {
     });
     setHoverLabel(getAllVisibleDimensionNames()[0]);
 }
+let delay = null;
 let removeCursorThemeListener = null;
+function clearExistingDelay() {
+    if (delay) {
+        clearTimeout(delay);
+        delay = null;
+    }
+}
 function createThemedCursor(svgMarkup, size, meta) {
     const [hotspotX, hotspotY] = getCursorHotspot(meta, size);
     const themedSvg = applyThemeToCursorSvg(setSize(svgMarkup, size));
@@ -10178,11 +10233,13 @@ function ensureCursorThemeSync() {
         window.requestAnimationFrame(refreshThemedCursors);
     };
     window.addEventListener("spcd3:chart-zoom", handler);
+    window.addEventListener("resize", handler);
     if (typeof mediaQuery.addEventListener === "function") {
         mediaQuery.addEventListener("change", handler);
         removeCursorThemeListener = () => {
             mediaQuery.removeEventListener("change", handler);
             window.removeEventListener("spcd3:chart-zoom", handler);
+            window.removeEventListener("resize", handler);
         };
     }
     else if (typeof mediaQuery.addListener === "function") {
@@ -10190,6 +10247,7 @@ function ensureCursorThemeSync() {
         removeCursorThemeListener = () => {
             mediaQuery.removeListener(handler);
             window.removeEventListener("spcd3:chart-zoom", handler);
+            window.removeEventListener("resize", handler);
         };
     }
 }
@@ -10215,6 +10273,7 @@ function alignToolbarWithLeftmostAxisLabels() {
 function handlePointerEnter(event, d) {
     if (isRecordHoverLocked)
         return;
+    clearExistingDelay();
     doNotHighlight();
     const data = getAllPointerEventsData(event);
     parallelCoordinates.hoveredRecordIds = data;
@@ -10231,11 +10290,17 @@ function handlePointerEnter(event, d) {
             createToolTipForValues(rec, false);
         }
     });
+    if (event.pointerType === "touch") {
+        delay = setTimeout(() => {
+            handlePointerLeaveOrOut();
+        }, TOUCH_TOOLTIP_DURATION);
+    }
 }
 function handlePointerLeaveOrOut() {
     if (isRecordHoverLocked)
         return;
     doNotHighlight();
+    clearExistingDelay();
     parallelCoordinates.hoveredRecordIds = [];
     selectAll(".spcd3-tooltip-label").style("visibility", "hidden");
     cleanTooltip();
@@ -10325,8 +10390,14 @@ function setActivePathLines(svg, content, parcoords) {
         .style("stroke-width", `${selectableWidthRem}rem`)
         .style("pointer-events", "stroke")
         .on("pointerenter", handlePointerEnter)
-        .on("pointerleave", handlePointerLeaveOrOut)
-        .on("pointerout", handlePointerLeaveOrOut)
+        .on("pointerleave", (event) => {
+        if (event.pointerType !== "touch")
+            handlePointerLeaveOrOut();
+    })
+        .on("pointerout", (event) => {
+        if (event.pointerType !== "touch")
+            handlePointerLeaveOrOut();
+    })
         .on("click", handleClick)
         .on("contextmenu", function (event, d) {
         const isMenuOpen = handleRecordContextMenu(contextMenuRecords, event, d, releaseRecordHover);
@@ -10373,7 +10444,7 @@ function setFeatureAxis(svg, yAxis, parcoords, width) {
         .attr("x", -15)
         .attr("y", 0)
         .attr("width", 30)
-        .attr("height", CHART_HEIGHT)
+        .attr("height", CHART_HEIGHT - 5)
         .style("fill", "transparent")
         .style("pointer-events", "all");
     select("body").append("div").attr("class", "spcd3-tooltip-label");
@@ -10433,6 +10504,7 @@ function setInvertIcon(featureAxis) {
     let value = (50 / 1.3).toFixed(4);
     const invertIcon = featureAxis
         .append("svg")
+        .attr("class", "spcd3-invert-control")
         .attr("x", -6 - 22)
         .attr("y", Number(value) - 22)
         .attr("width", 44)
@@ -10443,7 +10515,7 @@ function setInvertIcon(featureAxis) {
         .attr("id", "invert_hitbox")
         .attr("class", "hitbox")
         .attr("x", 6)
-        .attr("y", Number(value) - 33)
+        .attr("y", Number(value) - 35)
         .attr("width", 44)
         .attr("height", 15)
         .attr("rx", 6)

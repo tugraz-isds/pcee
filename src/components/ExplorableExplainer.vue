@@ -701,7 +701,7 @@ const fitPortraitDividerToResetChart = (event: MouseEvent): void => {
 
   requestAnimationFrame(() => {
     if (!explainerRoot.value) return;
-    portraitToolbarZoom = 1;
+    portraitToolbarZoom = INITIAL_CHART_SCALE;
     
     if (initialPortraitChartHeight === null) {
       explainerRoot.value.style.removeProperty('--portrait-chart-user-height');
